@@ -276,14 +276,19 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     all_tasks = task_store.list_tasks()
-    active_count = sum(1 for t in all_tasks if t.get("status") not in ("cancelled", "dismissed"))
+    active_count = sum(1 for t in all_tasks if t.get("status") not in ("cancelled", "dismissed", "completed"))
+    completed_count = sum(1 for t in all_tasks if t.get("status") == "completed")
     dismissed_count = sum(1 for t in all_tasks if t.get("status") in ("cancelled", "dismissed"))
 
     st.markdown(f"""
     <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:10px 14px; margin-bottom:14px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-size:11px; font-weight:600; color:#475569; text-transform:uppercase; letter-spacing:0.5px;">Active Tasks</span>
+            <span style="font-size:11px; font-weight:600; color:#475569; text-transform:uppercase; letter-spacing:0.5px;">Open Tasks</span>
             <span style="font-size:16px; font-weight:800; color:#4F46E5;">{active_count}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F1F5F9; padding-top:6px; margin-bottom:6px;">
+            <span style="font-size:11px; font-weight:600; color:#059669; text-transform:uppercase; letter-spacing:0.5px;">Completed</span>
+            <span style="font-size:14px; font-weight:700; color:#059669;">{completed_count}</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #F1F5F9; padding-top:6px;">
             <span style="font-size:11px; font-weight:600; color:#64748B; text-transform:uppercase; letter-spacing:0.5px;">Dismissed</span>
@@ -689,7 +694,8 @@ with tab2:
     if not tasks:
         st.info("No saved tasks in ledger. Extract tasks from Tab 1 to populate your board.")
     else:
-        active_count = sum(1 for t in tasks if t.get("status") not in ("cancelled", "dismissed"))
+        open_count = sum(1 for t in tasks if t.get("status") not in ("cancelled", "dismissed", "completed"))
+        completed_count = sum(1 for t in tasks if t.get("status") == "completed")
         dismissed_count = sum(1 for t in tasks if t.get("status") in ("cancelled", "dismissed"))
 
         # Top Header Bar: Clean Status Summary + Manage Popover
@@ -700,7 +706,10 @@ with tab2:
                 <h3 style="margin:0; font-size:18px; font-weight:800; color:#0F172A;">Task Board</h3>
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span style="background:#EEF2FF; color:#4F46E5; border:1px solid #C7D2FE; border-radius:12px; padding:2px 10px; font-size:11px; font-weight:700;">
-                        {active_count} Active
+                        {open_count} Open
+                    </span>
+                    <span style="background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; border-radius:12px; padding:2px 10px; font-size:11px; font-weight:700;">
+                        {completed_count} Completed
                     </span>
                     <span style="background:#F1F5F9; color:#64748B; border:1px solid #E2E8F0; border-radius:12px; padding:2px 10px; font-size:11px; font-weight:700;">
                         {dismissed_count} Dismissed
@@ -715,9 +724,9 @@ with tab2:
             with st.popover("Manage Board", use_container_width=True):
                 st.markdown("**Board Maintenance**")
                 st.caption("Perform administrative ledger cleanup actions.")
-                if st.button(f"Clear Dismissed ({dismissed_count})", disabled=(dismissed_count == 0), key="btn_clear_dismissed_pop", use_container_width=True):
+                if st.button(f"Clear Completed & Dismissed ({completed_count + dismissed_count})", disabled=((completed_count + dismissed_count) == 0), key="btn_clear_dismissed_pop", use_container_width=True):
                     cleared = task_store.clear_completed_and_cancelled()
-                    st.success(f"Removed {cleared} dismissed tasks.")
+                    st.success(f"Removed {cleared} completed/dismissed tasks.")
                     st.rerun()
                 st.divider()
                 st.caption("Wipe all tasks from SQLite ledger for a fresh start.")
@@ -738,7 +747,7 @@ with tab2:
         with f_col1:
             search_query = st.text_input("Search:", placeholder="Search title, assignee, thread...", key="board_search_input")
         with f_col2:
-            status_filter = st.selectbox("Status:", ["Active", "Dismissed", "All"], index=0, key="board_status_filter")
+            status_filter = st.selectbox("Status:", ["Open & Completed", "Open Only", "Completed", "Dismissed", "All"], index=0, key="board_status_filter")
         with f_col3:
             owner_filter = st.selectbox("Assignee:", ["All Assignees"] + unique_owners, index=0, key="board_owner_filter")
         with f_col4:
@@ -747,8 +756,14 @@ with tab2:
         # Apply filtering
         filtered_tasks = []
         for t in tasks:
-            is_item_dismissed = t.get("status") in ("cancelled", "dismissed")
-            if status_filter == "Active" and is_item_dismissed:
+            t_status = t.get("status", "pending")
+            is_item_dismissed = t_status in ("cancelled", "dismissed")
+            is_item_completed = t_status == "completed"
+            if status_filter == "Open & Completed" and is_item_dismissed:
+                continue
+            if status_filter == "Open Only" and (is_item_dismissed or is_item_completed):
+                continue
+            if status_filter == "Completed" and not is_item_completed:
                 continue
             if status_filter == "Dismissed" and not is_item_dismissed:
                 continue
@@ -832,7 +847,9 @@ with tab2:
 
         # Render Task Cards
         for t in filtered_tasks:
-            is_item_dismissed = t.get("status") in ("cancelled", "dismissed")
+            t_status = t.get("status", "pending")
+            is_item_dismissed = t_status in ("cancelled", "dismissed")
+            is_item_completed = t_status == "completed"
             is_selected = (t["task_id"] in curr_selected)
 
             # Parse date chip
@@ -843,15 +860,19 @@ with tab2:
             # Derive source email metadata
             thread_title, sender_name = derive_source_metadata(t.get("source_text", ""), t.get("thread_title", ""))
 
-            # Check Overdue Status
+            # Check Overdue Status (completed or dismissed tasks are never overdue)
             is_overdue = False
-            if not is_item_dismissed and t.get("deadline") and t["deadline"].lower() != "none specified":
+            if not is_item_dismissed and not is_item_completed and t.get("deadline") and t["deadline"].lower() != "none specified":
                 t_dt, _, _ = parse_deadline_to_datetimes(t["deadline"], default_anchor=reference_date_val)
                 if t_dt.date() < reference_date_val:
                     is_overdue = True
 
             # Status pill & card border styling
-            if is_item_dismissed:
+            if is_item_completed:
+                s_bg, s_fg, s_border = "#ECFDF5", "#065F46", "#A7F3D0"
+                card_border = "#059669"
+                status_display = "COMPLETED"
+            elif is_item_dismissed:
                 s_bg, s_fg, s_border = "#F1F5F9", "#475569", "#CBD5E1"
                 card_border = "#94A3B8"
                 status_display = "DISMISSED"
@@ -864,7 +885,7 @@ with tab2:
                 card_border = "#4F46E5"
                 status_display = "ACTIVE"
 
-            title_style = "color: #94A3B8; text-decoration: line-through;" if is_item_dismissed else "color: #0F172A;"
+            title_style = "color: #94A3B8; text-decoration: line-through;" if is_item_dismissed else ("color: #065F46;" if is_item_completed else "color: #0F172A;")
             card_bg = "#F5F3FF" if is_selected else "#FFFFFF"
             card_outline = f"border-left: 4px solid {card_border}; border-top: 1px solid #C7D2FE; border-right: 1px solid #C7D2FE; border-bottom: 1px solid #C7D2FE;" if is_selected else f"border-left: 4px solid {card_border}; border: 1px solid #E2E8F0;"
 
@@ -961,21 +982,28 @@ with tab2:
                             st.success("Task details saved.")
                             st.rerun()
 
-                # Action Buttons Row: 3 text-only actions
-                btn_gcal_col, btn_dismiss_col, btn_del_col = st.columns([1.4, 1.2, 1.0])
+                # Action Buttons Row: Calendar, Complete/Reopen, Dismiss/Restore, Delete
+                btn_gcal_col, btn_done_col, btn_dismiss_col, btn_del_col = st.columns([1.3, 1.0, 1.0, 0.9])
                 with btn_gcal_col:
                     gcal_url = generate_google_calendar_url(t)
                     st.link_button("Add to Calendar", url=gcal_url, type="secondary", use_container_width=True)
+                with btn_done_col:
+                    if not is_item_completed and not is_item_dismissed:
+                        if st.button("Mark Done", key=f"btn_done_{t['task_id']}", type="secondary", use_container_width=True):
+                            task_store.apply_update(t["task_id"], "completed", "completed", "Marked completed by user", "Manual completion")
+                            st.rerun()
+                    elif is_item_completed:
+                        if st.button("Reopen", key=f"btn_reopen_{t['task_id']}", type="secondary", use_container_width=True):
+                            task_store.apply_update(t["task_id"], "pending", "pending", "Reopened by user", "User reopened task")
+                            st.rerun()
                 with btn_dismiss_col:
                     if not is_item_dismissed:
                         if st.button("Dismiss", key=f"btn_canc_{t['task_id']}", type="secondary", use_container_width=True):
                             task_store.apply_update(t["task_id"], "dismissed", "dismissed", "Dismissed by user", "User dismissed task")
-                            st.info("Task dismissed.")
                             st.rerun()
                     else:
                         if st.button("Restore", key=f"btn_rest_{t['task_id']}", type="secondary", use_container_width=True):
                             task_store.apply_update(t["task_id"], "pending", "pending", "Restored", "User restored task")
-                            st.success("Task restored.")
                             st.rerun()
                 with btn_del_col:
                     if st.button("Delete", key=f"btn_quick_del_{t['task_id']}", type="secondary", use_container_width=True, help="Permanently delete this individual task"):
@@ -983,7 +1011,6 @@ with tab2:
                         st.session_state.pop(f"sel_{t['task_id']}", None)
                         if t["task_id"] in st.session_state.get("selected_task_ids", set()):
                             st.session_state["selected_task_ids"].discard(t["task_id"])
-                        st.success("Task deleted.")
                         st.rerun()
 
                 st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
@@ -994,7 +1021,10 @@ with tab2:
 # -------------------------------------------------------------
 with tab3:
     st.markdown("### Follow-up & Progress Matcher")
-    st.caption("Paste an email reply or status message. FollowThrough semantically links it to the matching task and detects updates.")
+    st.caption("Paste an email reply or status message. FollowThrough semantically links it to the matching task and updates the original task in your ledger.")
+
+    if "last_followup_feedback" in st.session_state:
+        st.success(st.session_state.pop("last_followup_feedback"))
 
     all_tasks = task_store.list_tasks()
     if not all_tasks:
@@ -1016,13 +1046,18 @@ with tab3:
             index=0,
             key="followup_preset_select",
         )
+        if st.session_state.get("last_followup_preset") is not None and st.session_state["last_followup_preset"] != selected_f_preset:
+            st.session_state.pop("last_followup_analysis", None)
+            st.session_state.pop("applied_followup_updates", None)
+        st.session_state["last_followup_preset"] = selected_f_preset
+
         initial_f_text = followup_presets[selected_f_preset]
 
         followup_input = st.text_area(
             "Follow-up Reply Text:",
             value=initial_f_text,
             height=100,
-            key=f"followup_input_{selected_f_preset[:8]}",
+            key=f"followup_input_{selected_f_preset}",
             placeholder="Paste email reply, status message, or update...",
         )
 
@@ -1034,25 +1069,35 @@ with tab3:
                     st.error("Please provide non-empty text.")
                     st.stop()
 
-                # Semantic Ranking
-                ranked_candidates = followup_linker.rank_candidates(followup_input, all_tasks, top_k=3)
-                # Conservative Update Detection
-                detected_updates = FollowupLinker.detect_updates(followup_input)
+                # Semantic Ranking against all stored tasks
+                ranked_candidates = followup_linker.rank_candidates(followup_input, all_tasks, top_k=min(5, len(all_tasks)))
+                # Conservative Update Detection anchored to reference_date_val
+                detected_updates = FollowupLinker.detect_updates(followup_input, reference_date=reference_date_val)
 
                 st.session_state["last_followup_analysis"] = {
                     "followup_text": followup_input,
                     "ranked": ranked_candidates,
                     "updates": detected_updates,
                 }
+                st.session_state["applied_followup_updates"] = set()
 
             f_analysis = st.session_state["last_followup_analysis"]
+            applied_set = st.session_state.setdefault("applied_followup_updates", set())
 
             st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
             st.markdown("### Best Matching Task")
             ranked = f_analysis["ranked"]
-            task_options = [r["task"]["task_id"] for r in ranked]
 
-            for rank_idx, r in enumerate(ranked):
+            # Re-fetch live task rows from SQLite so updates reflect immediately on rerun
+            live_ranked = []
+            for r in ranked:
+                fresh = task_store.get_task(r["task"]["task_id"])
+                if fresh is not None:
+                    live_ranked.append({"task": fresh, "similarity_score": r["similarity_score"]})
+
+            task_options = [r["task"]["task_id"] for r in live_ranked]
+
+            for rank_idx, r in enumerate(live_ranked[:3]):
                 cand_task = r["task"]
                 match_pct = int(min(max(r["similarity_score"], 0.0), 1.0) * 100)
                 is_top = rank_idx == 0
@@ -1060,6 +1105,9 @@ with tab3:
                 card_border = "#4F46E5" if is_top else "#CBD5E1"
                 m_txt, d_txt, w_txt = format_calendar_chip(cand_task["deadline"])
                 cand_thread, cand_sender = derive_source_metadata(cand_task.get("source_text", ""), cand_task.get("thread_title", ""))
+                cand_status = (cand_task.get("status") or "pending").upper()
+                st_bg = "#ECFDF5" if cand_status == "COMPLETED" else ("#F1F5F9" if cand_status in ("DISMISSED", "CANCELLED") else "#EEF2FF")
+                st_fg = "#065F46" if cand_status == "COMPLETED" else ("#475569" if cand_status in ("DISMISSED", "CANCELLED") else "#3730A3")
 
                 st.markdown(f"""
                 <div style="border-left: 5px solid {card_border}; background: #FFFFFF; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.05);">
@@ -1070,7 +1118,10 @@ with tab3:
                                 <div style="font-size:16px; font-weight:800; color:#0F172A;">{d_txt}</div>
                             </div>
                             <div>
-                                <div style="font-size:14px; font-weight:700; color:#1E293B;">{cand_task['action_description']}</div>
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <span style="font-size:14px; font-weight:700; color:#1E293B;">{cand_task['action_description']}</span>
+                                    <span style="background:{st_bg}; color:{st_fg}; border-radius:10px; padding:1px 8px; font-size:10px; font-weight:800;">{cand_status}</span>
+                                </div>
                                 <div style="font-size:12px; color:#64748B;">Assignee: <strong>{cand_task['owner']}</strong> | Current Deadline: <strong>{cand_task['deadline']}</strong></div>
                                 <div style="font-size:11px; color:#94A3B8; margin-top:2px;">Origin: {cand_thread} (From {cand_sender})</div>
                             </div>
@@ -1082,50 +1133,82 @@ with tab3:
                 </div>
                 """, unsafe_allow_html=True)
 
-            top_score = ranked[0]["similarity_score"] if ranked else 0.0
+            top_score = live_ranked[0]["similarity_score"] if live_ranked else 0.0
             top_pct = int(top_score * 100)
 
             # Update Proposal
             st.divider()
             st.markdown("### Review & Apply Detected Changes")
 
-            if top_score < 0.25:
-                st.warning(
-                    f"Low match confidence ({top_pct}%): This message does not appear closely related to any active task in your ledger. "
-                    "Safety lock is active to prevent accidental task corruption."
-                )
-                allow_apply = st.checkbox("I verify this is the intended task (override safety lock)", value=False, key="override_safety_lock")
-            else:
-                allow_apply = True
-
-            if allow_apply:
-                selected_task_id = st.selectbox(
-                    "Confirm Matching Task:",
-                    task_options,
-                    format_func=lambda tid: f"{tid} - {next((r['task']['action_description'] for r in ranked if r['task']['task_id'] == tid), tid)}",
-                    key="select_confirmed_match",
-                )
-
-                selected_task = task_store.get_task(selected_task_id) if selected_task_id else None
-            else:
+            if not task_options:
+                st.warning("Matching tasks were deleted or are no longer in the ledger.")
                 selected_task = None
+            else:
+                if top_score < 0.25:
+                    st.warning(
+                        f"Low match confidence ({top_pct}%): This message does not appear closely related to any active task in your ledger. "
+                        "Safety lock is active to prevent accidental task corruption."
+                    )
+                    allow_apply = st.checkbox("I verify this is the intended task (override safety lock)", value=False, key="override_safety_lock")
+                else:
+                    allow_apply = True
+
+                if allow_apply:
+                    selected_task_id = st.selectbox(
+                        "Confirm Target Task to Edit:",
+                        task_options,
+                        format_func=lambda tid: next(
+                            (
+                                f"[{(r['task'].get('status') or 'pending').upper()}] {tid} - {r['task']['action_description']} "
+                                f"(Assignee: {r['task']['owner']}, Due: {r['task']['deadline']})"
+                                for r in live_ranked if r["task"]["task_id"] == tid
+                            ),
+                            tid,
+                        ),
+                        key="select_confirmed_match",
+                    )
+
+                    selected_task = task_store.get_task(selected_task_id) if selected_task_id else None
+                else:
+                    selected_task = None
 
             if selected_task:
                 updates = f_analysis["updates"]
                 if not updates:
-                    st.info("No explicit date revisions or completions detected. You can still link this as a progress note.")
-                    if st.button("Link as Progress Note", type="secondary"):
-                        task_store.apply_update(
+                    st.info("No explicit date revisions, reassignments, or completions were auto-detected. You can link this as a progress note or edit the original task directly below.")
+                    if st.button("Link as Progress Note", type="secondary", key="btn_link_progress_note"):
+                        ok = task_store.apply_update(
                             selected_task["task_id"],
                             "followup_linked",
                             "Linked Progress Note",
                             f_analysis["followup_text"][:60],
                             f_analysis["followup_text"],
                         )
-                        st.success("Progress note linked.")
-                        st.rerun()
+                        if ok:
+                            st.session_state["last_followup_feedback"] = f"Progress note linked to '{selected_task['action_description']}'."
+                            st.rerun()
                 else:
+                    if len(updates) > 1:
+                        if st.button("Apply All Detected Updates to Original Task", type="primary", key="btn_apply_all_ups"):
+                            applied_count = 0
+                            for u in updates:
+                                commit_val = u.get("new_value_normalized", u["new_value"]) if u["update_type"] == "deadline_revised" else u["new_value"]
+                                if task_store.apply_update(
+                                    selected_task["task_id"],
+                                    u["update_type"],
+                                    commit_val,
+                                    u["evidence_text"],
+                                    f_analysis["followup_text"],
+                                ):
+                                    applied_set.add((selected_task["task_id"], u["update_type"], commit_val))
+                                    applied_count += 1
+                            st.session_state["last_followup_feedback"] = f"Applied {applied_count} update(s) to original task '{selected_task['action_description']}'. Switch to Tab 2 (Task Board) to verify."
+                            st.rerun()
+
                     for u_idx, u in enumerate(updates):
+                        commit_val = u.get("new_value_normalized", u["new_value"]) if u["update_type"] == "deadline_revised" else u["new_value"]
+                        already_applied = (selected_task["task_id"], u["update_type"], commit_val) in applied_set
+
                         with st.container(border=True):
                             u_col1, u_col2 = st.columns([3, 1])
                             with u_col1:
@@ -1141,24 +1224,88 @@ with tab3:
                                 elif u["update_type"] == "owner_revised":
                                     st.markdown(f"**Proposed Reassignment:** `{u['new_value']}` (from `{selected_task['owner']}`)")
                                 elif u["update_type"] in ("completed", "cancelled"):
-                                    st.markdown(f"**Proposed Status:** `{u['new_value'].upper()}`")
+                                    st.markdown(f"**Proposed Status:** `{u['new_value'].upper()}` (Current: `{(selected_task.get('status') or 'pending').upper()}`)")
 
                                 st.markdown(f"**Supporting Quote:** *\"{u['evidence_text']}\"*")
 
                             with u_col2:
-                                apply_btn = st.button(
-                                    "Apply Update",
-                                    key=f"btn_apply_up_{u_idx}",
-                                    type="primary",
-                                )
-                                if apply_btn:
-                                    commit_val = u.get("new_value_normalized", u["new_value"]) if u["update_type"] == "deadline_revised" else u["new_value"]
-                                    task_store.apply_update(
-                                        selected_task["task_id"],
-                                        u["update_type"],
-                                        commit_val,
-                                        u["evidence_text"],
-                                        f_analysis["followup_text"],
+                                if already_applied:
+                                    st.button(
+                                        "Applied",
+                                        key=f"btn_apply_up_{u_idx}_done",
+                                        disabled=True,
+                                        use_container_width=True,
                                     )
-                                    st.success("Task updated.")
-                                    st.rerun()
+                                else:
+                                    apply_btn = st.button(
+                                        "Apply Update",
+                                        key=f"btn_apply_up_{u_idx}",
+                                        type="primary",
+                                        use_container_width=True,
+                                    )
+                                    if apply_btn:
+                                        ok = task_store.apply_update(
+                                            selected_task["task_id"],
+                                            u["update_type"],
+                                            commit_val,
+                                            u["evidence_text"],
+                                            f_analysis["followup_text"],
+                                        )
+                                        if ok:
+                                            applied_set.add((selected_task["task_id"], u["update_type"], commit_val))
+                                            st.session_state["last_followup_feedback"] = (
+                                                f"Original task updated ({u['update_type']} -> '{commit_val}'). "
+                                                "View updated card & Audit Trail in Tab 2 (Task Board)."
+                                            )
+                                            st.rerun()
+                                        else:
+                                            st.error(f"Could not apply update '{u['update_type']}' to task {selected_task['task_id']}.")
+
+                # Manual Direct Edit / Status Override on Matched Task
+                with st.expander("Or Edit / Update Matched Original Task Directly", expanded=False):
+                    m_c1, m_c2, m_c3 = st.columns(3)
+                    cur_status = selected_task.get("status", "pending")
+                    status_choices = ["pending", "completed", "cancelled", "dismissed"]
+                    cur_idx = status_choices.index(cur_status) if cur_status in status_choices else 0
+                    with m_c1:
+                        man_status = st.selectbox("Status", status_choices, index=cur_idx, key=f"man_st_{selected_task['task_id']}")
+                    with m_c2:
+                        man_owner = st.text_input("Assignee", value=selected_task["owner"], key=f"man_own_{selected_task['task_id']}")
+                    with m_c3:
+                        man_dl = st.text_input("Due Date", value=selected_task["deadline"], key=f"man_dl_{selected_task['task_id']}")
+                    man_desc = st.text_input("Task Description", value=selected_task["action_description"], key=f"man_desc_{selected_task['task_id']}")
+
+                    if st.button("Save Changes to Original Task", key=f"btn_man_save_{selected_task['task_id']}", type="secondary"):
+                        changed = []
+                        if man_desc.strip() != selected_task["action_description"] or man_owner.strip() != selected_task["owner"] or man_dl.strip() != selected_task["deadline"]:
+                            task_store.update_task_details(
+                                selected_task["task_id"],
+                                man_desc,
+                                man_owner,
+                                man_dl,
+                                edit_reason=f"Follow-up edit: {f_analysis['followup_text'][:80]}",
+                            )
+                            changed.append("details")
+                        if man_status != cur_status:
+                            if man_status in ("completed", "cancelled", "pending"):
+                                task_store.apply_update(
+                                    selected_task["task_id"],
+                                    man_status,
+                                    man_status,
+                                    "Manual follow-up status update",
+                                    f_analysis["followup_text"],
+                                )
+                            else:
+                                task_store.apply_update(
+                                    selected_task["task_id"],
+                                    "dismissed",
+                                    "dismissed",
+                                    "Manual follow-up dismissal",
+                                    f_analysis["followup_text"],
+                                )
+                            changed.append(f"status -> {man_status}")
+                        if changed:
+                            st.session_state["last_followup_feedback"] = f"Updated {', '.join(changed)} on original task '{man_desc.strip()}'."
+                            st.rerun()
+                        else:
+                            st.info("No fields were changed.")
