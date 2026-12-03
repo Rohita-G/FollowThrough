@@ -72,6 +72,19 @@ def test_update_history_and_no_thanks_completion():
         proposals_thanks = FollowupLinker.detect_updates("Thanks for the quick turnaround!")
         assert len(proposals_thanks) == 0
 
+        # Verify PR #402 completion, third-person completion, deadline revision with '#402', and 'instead' reassignment
+        pr_updates = FollowupLinker.detect_updates("@alex I have reviewed PR #402 and merged it to main branch; all checks green.")
+        assert any(u["update_type"] == "completed" for u in pr_updates)
+
+        pr_deadline = FollowupLinker.detect_updates("We have postponed reviewing PR #402 to next Monday.")
+        assert any(u["update_type"] == "deadline_revised" and u["new_value"] == "next Monday" for u in pr_deadline)
+
+        elena_updates = FollowupLinker.detect_updates("Elena has finished investigating the Redis connection pool saturation.")
+        assert any(u["update_type"] == "completed" for u in elena_updates)
+
+        owner_updates = FollowupLinker.detect_updates("Sarah is out of the office, so Alex will run the load testing benchmark instead.")
+        assert any(u["update_type"] == "owner_revised" and u["new_value"] == "Alex" for u in owner_updates)
+
         # Detect deadline revision
         followup_text = "We have postponed to Friday afternoon."
         proposals = FollowupLinker.detect_updates(followup_text)
