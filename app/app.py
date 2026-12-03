@@ -345,7 +345,7 @@ with tab1:
     st.caption("Select a workplace scenario or paste your own message thread below.")
 
     sample_scenarios = {
-        "Slack / Teams Standup (@Mentions & Dev Directives)": {
+        "1. Slack / Teams Standup (PR #402 & Staging)": {
             "title": "Engineering Sprint & PR Review",
             "body": (
                 "@kevin: can you review the pull request #402 before 3 PM today?\n"
@@ -354,14 +354,14 @@ with tab1:
                 "dan: let's jump on an architecture sync tomorrow at 11am."
             ),
         },
-        "Mobile SMS / Urgent On-Call Ping": {
-            "title": "Mobile Ops Alert",
+        "2. Mobile SMS / Urgent On-Call Ping": {
+            "title": "Mobile Ops Alert: Database Read Replicas",
             "body": (
-                "Hey Alex, production traffic is spiking. Plz push the hotfix build before 5 PM today. "
+                "Hey Alex, production traffic is spiking. Plz update the database read replicas before 5 PM today. "
                 "I will notify customer support once it is live."
             ),
         },
-        "Cross-Functional Team Email (Multiple Owners & Deadlines)": {
+        "3. Cross-Functional Email (Security & QA Pilot)": {
             "title": "Acme Corp Pilot & Security Architecture",
             "body": (
                 "Hi Team,\n\n"
@@ -373,19 +373,19 @@ with tab1:
                 "Thanks,\nMarcus"
             ),
         },
-        "DevOps & Cloud Incident Response (On-Call Action Items)": {
+        "4. DevOps Incident (Redis Saturation)": {
             "title": "Incident Alert: Auth Latency & Redis Saturation",
             "body": (
                 "Team,\n\n"
                 "Following up on the production outage earlier this morning. The database failover completed, but customer traffic is still seeing elevated latency on the auth service.\n\n"
                 "Elena, please investigate the connection pool saturation on the primary Redis cluster before 2 PM.\n"
-                "Mark, can you deploy the hotfix patch to staging and verify the latency metrics by end of day?\n"
+                "Mark, can you deploy the auth patch to staging and verify the latency metrics by end of day?\n"
                 "I will draft the preliminary post-mortem summary for executive leadership by tomorrow morning.\n\n"
                 "Note: no further schema migrations should be executed until we stabilize the cluster.\n\n"
                 "Regards,\nAlex"
             ),
         },
-        "Enterprise Contract Negotiation (Quoted Forward Thread)": {
+        "5. Contract Negotiation (Enron / Kaminski)": {
             "title": "Kaminski / Enron Contract Review & Wire Transfer",
             "body": (
                 "Vince,\n\n"
@@ -398,7 +398,7 @@ with tab1:
                 "Please make sure to sign the original 1999 agreement.\n"
             ),
         },
-        "Standup Directives (Request + Commitment)": {
+        "6. Quarterly Budget Report (Request + Commitment)": {
             "title": "Quarterly Budget & Ledger Preparation",
             "body": (
                 "Hi Shirley,\n\n"
@@ -1040,12 +1040,13 @@ with tab3:
         st.warning("No tasks saved yet. Save a task in Tab 1 before tracking follow-ups.")
     else:
         followup_presets = {
-            "Chat Reply (Slack/Teams): PR #402 Reviewed & Merged": "@alex I have reviewed PR #402 and merged it to main branch; all checks green.",
-            "Chat Status: Elena Completed Redis Saturation Investigation": "Elena has finished investigating the Redis connection pool saturation; connection limits have been stabilized.",
-            "Sprint Update: David Postponed Security Architecture to Next Monday": "We have postponed the security architecture diagram to next Monday. David will coordinate with compliance.",
-            "Mobile SMS Ping: Client Postponed Call to Friday": "Hey team, client postponed the review call to Friday afternoon.",
-            "Task Completion: Quarterly Budget Submitted": "I have finished preparing the finalized quarterly report and submitted it to the team.",
-            "Reassignment: Task Delegated to Alternate Owner": "Sarah is out of the office, so Alex will run the load testing benchmark instead.",
+            "1. Slack / Teams Standup (PR #402 Reviewed & Merged)": "@alex I have reviewed pull request #402 and merged it to the main branch; all checks green.",
+            "2. Mobile SMS / Urgent On-Call Ping (Replicas Updated & Completed)": "Alex has finished updating the database read replicas and all nodes are healthy.",
+            "3a. Cross-Functional Email (Security Architecture -> Next Monday)": "We have postponed updating the security architecture diagram for SOC2 compliance to next Monday.",
+            "3b. Cross-Functional Email (Load Testing Reassigned -> Alex)": "Sarah is out of the office, so Alex will coordinate with QA to run the load testing benchmark instead.",
+            "4. DevOps Incident (Elena Completed Redis Investigation)": "Elena has finished investigating the Redis connection pool saturation; connection limits have been stabilized.",
+            "5. Contract Negotiation (Clauses Pushed to Friday)": "Vince, we pushed the review of the indemnification and confidentiality clauses to Friday.",
+            "6. Quarterly Budget Report (Completed & Submitted)": "Hi Phillip, I have finished preparing the finalized quarterly budget report and submitted it to the team.",
             "Custom Follow-up (Type / Paste Your Own)": "",
         }
 

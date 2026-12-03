@@ -18,7 +18,7 @@ from followthrough_core.temporal_normalizer import normalize_deadline
 # Rule patterns detecting explicit deadline revisions (e.g., postponed to Friday)
 DEADLINE_REVISION_PATTERNS = [
     re.compile(
-        r"\b(?:push(?:ed)?(?:\s+back)?|mov(?:ed)?|postpon(?:ed)?|reschedul(?:ed)?|delay(?:ed)?|extend(?:ed)?|bump(?:ed)?)(?:\s+[\w\s,#./'-]{0,50}?)?\s+(?:to|until|for)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|tomorrow|today|EOD|COB)\b",
+        r"\b(?:push(?:ed)?(?:\s+back)?|mov(?:ed)?|postpon(?:ed)?|reschedul(?:ed)?|delay(?:ed)?|extend(?:ed)?|bump(?:ed)?)(?:\s+[\w\s,#./'-]{0,80}?)?\s+(?:to|until|for)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|tomorrow|today|EOD|COB)\b",
         re.I,
     ),
     re.compile(
