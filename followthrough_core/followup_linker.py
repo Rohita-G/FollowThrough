@@ -18,37 +18,30 @@ from followthrough_core.temporal_normalizer import normalize_deadline
 # Rule patterns detecting explicit deadline revisions (e.g., postponed to Friday)
 DEADLINE_REVISION_PATTERNS = [
     re.compile(
-        r"\b(?:push(?:ed)?(?:\s+back)?|mov(?:ed)?|postpon(?:ed)?|reschedul(?:ed)?|delay(?:ed)?|extend(?:ed)?|bump(?:ed)?)(?:\s+[\w\s,#-]{0,50}?)?\s+(?:to|until|for)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|tomorrow|today|EOD|COB)\b",
+        r"\b(?:push(?:ed)?|mov(?:ed)?|postpon(?:ed)?|reschedul(?:ed)?|delay(?:ed)?)(?:\s+[\w\s]{0,40}?)?\s+(?:to|until|for)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}|tomorrow|today)\b",
         re.I,
     ),
     re.compile(
-        r"\b(?:new\s+deadline(?:\s+is)?|due\s+date\s+is\s+now|now\s+due|extended\s+to)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?|tomorrow|today|EOD|COB)\b",
+        r"\b(?:new\s+deadline|due\s+date\s+is\s+now|extended\s+to)\s+(next\s+[A-Za-z]+|[A-Z][a-z]+(?:\s+\d{1,2})?|\d{1,2}/\d{1,2}|tomorrow|today)\b",
         re.I,
     ),
 ]
 
 # Rule patterns detecting task reassignment / owner changes
 OWNER_REVISION_PATTERNS = [
-    re.compile(r"\b(?:reassigned\s+to|handing\s+(?:this\s+)?over\s+to|giving\s+this\s+to|assigned\s+to)\s+@?([A-Z][a-z]+)\b", re.I),
+    re.compile(r"\b(?:reassigned\s+to|handing\s+(?:this\s+)?over\s+to|giving\s+this\s+to)\s+([A-Z][a-z]+)\b", re.I),
     re.compile(r"\b([A-Z][a-z]+)\s+will\s+(?:take\s+over|lead|handle\s+this)\b", re.I),
-    re.compile(r"\b([A-Z][a-z]+)\s+will\s+(?:handle|run|own|complete|do|manage|take)\b[^.!?\n]*?\binstead\b", re.I),
-    re.compile(r"\b(?:instead\s+of\s+@?[A-Z][a-z]+[,]?\s+)([A-Z][a-z]+)\s+(?:will|is\s+going\s+to)\b", re.I),
-    re.compile(r"\b([A-Z][a-z]+)\s+is\s+(?:now\s+)?(?:taking\s+over|handling|leading|covering)\b", re.I),
 ]
 
 # Rule patterns detecting task cancellation
 CANCELLATION_PATTERNS = [
-    re.compile(r"\b(cancel(?:led|ed)?|calling\s+off|no\s+longer\s+needed|please\s+disregard|drop\s+this|scratch\s+this)\b", re.I),
+    re.compile(r"\b(cancel(?:led)?|calling\s+off|no\s+longer\s+needed|please\s+disregard|drop\s+this)\b", re.I),
 ]
 
 # Rule patterns detecting reported completion
 COMPLETION_PATTERNS = [
     re.compile(
-        r"\b((?:i|we|[A-Z][a-z]+)\s+(?:have|has|'ve)\s+(?:submitted|completed|finished|sent|filed|reviewed|merged|deployed|resolved|fixed|closed|shipped|pushed|stabilized)|"
-        r"(?:have|has)\s+been\s+(?:submitted|completed|finished|resolved|fixed|merged|deployed|stabilized)|"
-        r"(?:task|pr|pull\s+request|issue|review|work|item)\s+(?:is|has\s+been)\s+(?:done|complete|completed|merged|resolved|fixed|closed)|"
-        r"finished\s+(?:the\s+)?(?:review|investigating|preparing|updating|draft|report)|"
-        r"all\s+(?:done|checks\s+green))\b",
+        r"\b(i\s+have\s+(?:submitted|completed|finished|sent|filed)|task\s+is\s+(?:done|complete)|finished\s+the\s+review|all\s+done)\b",
         re.I,
     ),
 ]
@@ -111,18 +104,7 @@ class FollowupLinker:
         if not saved_tasks:
             return []
 
-        # Include owner and thread context when available so semantic retrieval
-        # matches follow-ups referencing either the action, assignee, or thread.
-        descriptions = []
-        for t in saved_tasks:
-            parts = [t.get("action_description", "")]
-            owner = (t.get("owner") or "").strip()
-            if owner and owner.lower() not in ("unspecified", "unassigned"):
-                parts.append(owner)
-            thread = (t.get("thread_title") or "").strip()
-            if thread and thread not in ("Email Thread", "Custom Message Thread"):
-                parts.append(thread)
-            descriptions.append(" | ".join(p for p in parts if p))
+        descriptions = [t["action_description"] for t in saved_tasks]
         sims = self.compute_similarity(followup_text, descriptions)
 
         ranked = []
