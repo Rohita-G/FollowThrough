@@ -1040,13 +1040,13 @@ with tab3:
         st.warning("No tasks saved yet. Save a task in Tab 1 before tracking follow-ups.")
     else:
         followup_presets = {
-            "1. Slack / Teams Standup (PR #402 Reviewed & Merged)": "@alex I have reviewed pull request #402 and merged it to the main branch; all checks green.",
-            "2. Mobile SMS / Urgent On-Call Ping (Replicas Updated & Completed)": "Alex has finished updating the database read replicas and all nodes are healthy.",
-            "3a. Cross-Functional Email (Security Architecture -> Next Monday)": "We have postponed updating the security architecture diagram for SOC2 compliance to next Monday.",
-            "3b. Cross-Functional Email (Load Testing Reassigned -> Alex)": "Sarah is out of the office, so Alex will coordinate with QA to run the load testing benchmark instead.",
-            "4. DevOps Incident (Elena Completed Redis Investigation)": "Elena has finished investigating the Redis connection pool saturation; connection limits have been stabilized.",
-            "5. Contract Negotiation (Clauses Pushed to Friday)": "Vince, we pushed the review of the indemnification and confidentiality clauses to Friday.",
-            "6. Quarterly Budget Report (Completed & Submitted)": "Hi Phillip, I have finished preparing the finalized quarterly budget report and submitted it to the team.",
+            "1. Slack / Teams Standup (PR #402 Reviewed & Merged)": "I have finished the review of pull request #402 and merged it; all checks green.",
+            "2. Mobile SMS / Urgent On-Call Ping (Replicas Updated & Completed)": "I have completed updating the database read replicas and traffic has stabilized.",
+            "3a. Cross-Functional Email (Security Architecture -> Next Monday)": "We postponed the security architecture diagram to next Monday.",
+            "3b. Cross-Functional Email (Load Testing Reassigned -> Alex)": "Sarah is out of the office, so Alex will take over the QA load testing benchmark.",
+            "4. DevOps Incident (Redis Investigation Completed)": "I have finished investigating the Redis connection pool saturation; all done.",
+            "5. Contract Negotiation (Clauses Pushed to Friday)": "Vince, we pushed the revised indemnification clauses to Friday.",
+            "6. Quarterly Budget Report (Completed & Submitted)": "Hi Phillip, I have finished preparing the finalized quarterly budget report and submitted it.",
             "Custom Follow-up (Type / Paste Your Own)": "",
         }
 
