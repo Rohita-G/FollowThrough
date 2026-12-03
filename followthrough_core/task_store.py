@@ -167,7 +167,7 @@ class TaskStore:
     ) -> bool:
         """Apply a confirmed update and record old and new values in history.
         
-        Supports deadline_revised, owner_revised, completed, cancelled, and followup_linked.
+        Supports deadline_revised, owner_revised, completed, cancelled, dismissed, pending, and followup_linked.
         """
         task = self.get_task(task_id)
         if not task:
@@ -184,7 +184,7 @@ class TaskStore:
             elif update_type == "owner_revised":
                 old_val = task["owner"] or "Unspecified"
                 cursor.execute("UPDATE tasks SET owner = ? WHERE task_id = ?", (new_value, task_id))
-            elif update_type in ("completed", "cancelled", "pending"):
+            elif update_type in ("completed", "cancelled", "dismissed", "pending"):
                 old_val = task["status"]
                 cursor.execute("UPDATE tasks SET status = ? WHERE task_id = ?", (update_type, task_id))
             elif update_type == "followup_linked":

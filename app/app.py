@@ -419,7 +419,11 @@ with tab1:
             "Choose Scenario:",
             list(sample_scenarios.keys()),
             index=0,
+            key="msg_scenario_select",
         )
+        if st.session_state.get("last_msg_scenario") is not None and st.session_state["last_msg_scenario"] != selected_scenario_name:
+            st.session_state.pop("last_msg_analysis", None)
+        st.session_state["last_msg_scenario"] = selected_scenario_name
     with col_date:
         reference_date_val = st.date_input(
             "Anchor / Sent Date:",
@@ -434,7 +438,7 @@ with tab1:
     thread_title_input = st.text_input(
         "Email Subject / Thread Name (Used for Traceability):",
         value=current_preset["title"],
-        key=f"thread_title_input_{selected_scenario_name[:8]}",
+        key=f"thread_title_input_{selected_scenario_name}",
         help="This title links every extracted task to its parent email thread on the Task Board.",
     )
 
@@ -442,7 +446,7 @@ with tab1:
         "Message Text:",
         value=current_preset["body"],
         height=180,
-        key=f"msg_input_{selected_scenario_name[:8]}",
+        key=f"msg_input_{selected_scenario_name}",
         placeholder="Paste workplace email or message thread...",
     )
     analyze_btn = st.button("Extract Action Items", type="primary")
@@ -527,7 +531,11 @@ with tab1:
                     req_score, com_score = (0.75 if has_req else 0.20), (0.70 if has_com else 0.15)
                     req_pred, com_pred = int(has_req), int(has_com)
 
+            analysis_seq = st.session_state.get("msg_analysis_seq", 0) + 1
+            st.session_state["msg_analysis_seq"] = analysis_seq
+
             st.session_state["last_msg_analysis"] = {
+                "analysis_id": analysis_seq,
                 "text": message_input,
                 "thread_title": thread_title_input.strip() or "Email Thread",
                 "model_choice": model_choice,
@@ -545,6 +553,7 @@ with tab1:
             }
 
         analysis = st.session_state["last_msg_analysis"]
+        analysis_id = analysis.get("analysis_id", 0)
         active_thread_title = analysis.get("thread_title", "Email Thread")
 
         st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
@@ -613,21 +622,21 @@ with tab1:
                     col_edit1, col_edit2, col_edit3 = st.columns([2, 1, 1])
                     with col_edit1:
                         edit_desc = st.text_input(
-                            f"Action Description",
+                            "Action Description",
                             value=cand["action_description"],
-                            key=f"edit_desc_{idx}",
+                            key=f"edit_desc_{analysis_id}_{idx}",
                         )
                     with col_edit2:
                         edit_owner = st.text_input(
-                            f"Assignee",
+                            "Assignee",
                             value=cand["owner"],
-                            key=f"edit_owner_{idx}",
+                            key=f"edit_owner_{analysis_id}_{idx}",
                         )
                     with col_edit3:
                         edit_deadline = st.text_input(
-                            f"Due Date",
+                            "Due Date",
                             value=dl_norm,
-                            key=f"edit_deadline_{idx}",
+                            key=f"edit_deadline_{analysis_id}_{idx}",
                         )
 
                 col_save_btn, col_gcal_btn = st.columns([1.5, 1.5])

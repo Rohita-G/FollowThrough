@@ -31,7 +31,7 @@ DEADLINE_REVISION_PATTERNS = [
 OWNER_REVISION_PATTERNS = [
     re.compile(r"\b(?:reassigned\s+to|handing\s+(?:this\s+)?over\s+to|giving\s+this\s+to|assigned\s+to)\s+@?([A-Z][a-z]+)\b", re.I),
     re.compile(r"\b([A-Z][a-z]+)\s+will\s+(?:take\s+over|lead|handle\s+this)\b", re.I),
-    re.compile(r"\b([A-Z][a-z]+)\s+will\s+(?:handle|run|own|complete|do|manage|take)\b[^.!?\n]*?\binstead\b", re.I),
+    re.compile(r"\b([A-Z][a-z]+)\s+will\s+(?!be\b|not\b)[a-z]+(?:\s+[^.!?\n]{1,60})?\s+instead\b", re.I),
     re.compile(r"\b(?:instead\s+of\s+@?[A-Z][a-z]+[,]?\s+)([A-Z][a-z]+)\s+(?:will|is\s+going\s+to)\b", re.I),
     re.compile(r"\b([A-Z][a-z]+)\s+is\s+(?:now\s+)?(?:taking\s+over|handling|leading|covering)\b", re.I),
 ]
@@ -171,15 +171,19 @@ class FollowupLinker:
                 break
 
         # 2. Owner Reassignment Detection
+        non_person_tokens = {"i", "we", "you", "they", "he", "she", "it", "this", "that", "someone", "team"}
         for pat in OWNER_REVISION_PATTERNS:
             m = pat.search(clean)
             if m:
+                new_owner = m.group(1)
+                if new_owner.lower() in non_person_tokens:
+                    continue
                 proposals.append({
                     "update_type": "owner_revised",
-                    "new_value": m.group(1),
+                    "new_value": new_owner,
                     "evidence_text": m.group(0),
                     "confidence": "rule_detected",
-                    "description": f"Proposed owner reassignment to: '{m.group(1)}'",
+                    "description": f"Proposed owner reassignment to: '{new_owner}'",
                 })
                 break
 
